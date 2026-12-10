@@ -40,6 +40,7 @@ import com.santiago43rus.rupoop.tv.subscriptions.TvAuthorScreen
 import com.santiago43rus.rupoop.tv.subscriptions.TvSubscriptionsScreen
 import com.santiago43rus.rupoop.tv.theme.RupoopTvTheme
 import com.santiago43rus.rupoop.util.PlayerState
+import kotlinx.coroutines.delay
 
 enum class TvNavSection(val title: String, val icon: ImageVector) {
     HOME("Главная", Icons.Default.Home),
@@ -68,9 +69,12 @@ fun TvRoot(
     val snackbarHostState = remember { SnackbarHostState() }
     val homeNavFocusRequester = remember { FocusRequester() }
 
-    // Give the remote a predictable starting point when the TV interface opens.
-    LaunchedEffect(Unit) {
-        homeNavFocusRequester.requestFocus()
+    // Restore a predictable D-pad focus target after leaving the player or modal screens.
+    LaunchedEffect(vm.playerState, viewingAuthor, isLoginScreenOpen) {
+        if (vm.playerState != PlayerState.FULL && viewingAuthor == null && !isLoginScreenOpen) {
+            delay(100)
+            homeNavFocusRequester.requestFocus()
+        }
     }
 
     // Сбор системных сообщений snackbarMessage на ТВ
