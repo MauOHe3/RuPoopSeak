@@ -17,6 +17,8 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
@@ -64,6 +66,12 @@ fun TvRoot(
     var currentPlaybackQuality by remember { mutableStateOf("Авто") }
 
     val snackbarHostState = remember { SnackbarHostState() }
+    val homeNavFocusRequester = remember { FocusRequester() }
+
+    // Give the remote a predictable starting point when the TV interface opens.
+    LaunchedEffect(Unit) {
+        homeNavFocusRequester.requestFocus()
+    }
 
     // Сбор системных сообщений snackbarMessage на ТВ
     LaunchedEffect(Unit) {
@@ -244,6 +252,7 @@ fun TvRoot(
                                     focusedContentColor = androidx.compose.ui.graphics.Color.White
                                 ),
                                 modifier = Modifier
+                                    .then(if (section == TvNavSection.HOME) Modifier.focusRequester(homeNavFocusRequester) else Modifier)
                                     .fillMaxWidth()
                                     .height(68.dp)
                             ) {
