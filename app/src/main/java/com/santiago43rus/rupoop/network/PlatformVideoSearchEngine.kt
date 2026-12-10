@@ -43,32 +43,16 @@ object OkPlatformSearchEngine : PlatformVideoSearchEngine {
     }
 }
 
-object LordfilmPlatformSearchEngine : PlatformVideoSearchEngine {
-    override suspend fun search(query: String): List<SearchResult> {
-        return try {
-            LordfilmSearchEngine.search(query)
-        } catch (_: Exception) {
-            emptyList()
-        }
-    }
-}
-
 /**
  * Resolver for obtaining the appropriate platform engine for a video URL.
  */
 object PlatformSearchEngineResolver {
-
-    fun isLordfilmUrl(url: String): Boolean {
-        val lower = url.lowercase()
-        return lower.contains("lordfilm") || lower.contains("lordserial")
-    }
 
     fun resolve(videoUrl: String): PlatformVideoSearchEngine {
         return when {
             UniversalVideoParser.isRutubeUrl(videoUrl) -> RutubePlatformSearchEngine
             VkVideoParser.isVkUrl(videoUrl) -> VkPlatformSearchEngine
             OkVideoParser.isOkUrl(videoUrl) -> OkPlatformSearchEngine
-            isLordfilmUrl(videoUrl) -> LordfilmPlatformSearchEngine
             else -> RutubePlatformSearchEngine
         }
     }
@@ -78,7 +62,6 @@ object PlatformSearchEngineResolver {
             UniversalVideoParser.isRutubeUrl(videoUrl) -> "Rutube"
             VkVideoParser.isVkUrl(videoUrl) -> "ВКонтакте"
             OkVideoParser.isOkUrl(videoUrl) -> "Одноклассники"
-            isLordfilmUrl(videoUrl) -> "Lordfilm"
             else -> "Видео"
         }
     }
