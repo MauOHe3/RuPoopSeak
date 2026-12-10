@@ -39,7 +39,7 @@ class GistIntegrationTest {
             props.load(FileInputStream(propsFile))
         }
 
-        proxyUrl = props.getProperty("PROXY_URL") ?: "https://rupoop-proxy.ijonmarston.workers.dev/"
+        proxyUrl = props.getProperty("PROXY_URL")?.takeIf { it.isNotBlank() } ?: "https://rupoop-proxy.ijonmarston.workers.dev/"
         if (!proxyUrl.endsWith("/")) {
             proxyUrl += "/"
         }
