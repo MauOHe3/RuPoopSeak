@@ -80,9 +80,7 @@ fun TvDeleteConfirmationDialog(
                             focusedContainerColor = colorScheme.primary,
                             focusedContentColor = colorScheme.onPrimary
                         ),
-                        modifier = Modifier
-                            .weight(1f)
-                            .focusRequester(cancelFocusRequester)
+                        modifier = Modifier.weight(1f)
                     ) {
                         Text(confirmButtonText)
                     }
