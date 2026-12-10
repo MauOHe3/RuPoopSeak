@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.tv.material3.*
+import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
@@ -25,10 +26,11 @@ fun TvDeleteConfirmationDialog(
     onDismiss: () -> Unit
 ) {
     val colorScheme = MaterialTheme.colorScheme
-    val confirmFocusRequester = remember { FocusRequester() }
+    val cancelFocusRequester = remember { FocusRequester() }
 
     LaunchedEffect(Unit) {
-        confirmFocusRequester.requestFocus()
+        delay(100)
+        cancelFocusRequester.requestFocus()
     }
 
     Dialog(onDismissRequest = onDismiss) {
@@ -80,7 +82,7 @@ fun TvDeleteConfirmationDialog(
                         ),
                         modifier = Modifier
                             .weight(1f)
-                            .focusRequester(confirmFocusRequester)
+                            .focusRequester(cancelFocusRequester)
                     ) {
                         Text(confirmButtonText)
                     }
@@ -93,7 +95,7 @@ fun TvDeleteConfirmationDialog(
                             focusedContainerColor = colorScheme.primary,
                             focusedContentColor = colorScheme.onPrimary
                         ),
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f).focusRequester(cancelFocusRequester)
                     ) {
                         Text("Отмена")
                     }
