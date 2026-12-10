@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.tv.material3.*
+import kotlinx.coroutines.delay
 import com.santiago43rus.rupoop.data.Playlist
 
 @OptIn(ExperimentalTvMaterial3Api::class)
@@ -37,6 +38,7 @@ fun TvPlaylistSelectionDialog(
 
     LaunchedEffect(isCreating) {
         if (!isCreating) {
+            delay(100)
             firstItemFocusRequester.requestFocus()
         }
     }
@@ -83,6 +85,7 @@ fun TvPlaylistSelectionDialog(
                     )
 
                     LaunchedEffect(Unit) {
+                        delay(100)
                         focusRequester.requestFocus()
                     }
 
