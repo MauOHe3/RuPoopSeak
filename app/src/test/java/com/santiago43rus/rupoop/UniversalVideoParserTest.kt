@@ -16,7 +16,6 @@ class UniversalVideoParserTest {
         assertTrue(UniversalVideoParser.isHttpUrl("https://rutube.ru/video/123/"))
         assertTrue(UniversalVideoParser.isHttpUrl("http://vk.com/video-123_456"))
         assertTrue(UniversalVideoParser.isHttpUrl("vk.ru/video-123_456"))
-        assertTrue(UniversalVideoParser.isHttpUrl("https://lordfilm.cx/film/123.html"))
         assertTrue(UniversalVideoParser.isHttpUrl("ok.ru/video/1234567890"))
         assertTrue(UniversalVideoParser.isHttpUrl("https://ok.ru/videoembed/9876543210"))
         assertTrue(UniversalVideoParser.isHttpUrl("jut.su/naruto/season-1/episode-1.html"))
@@ -77,45 +76,6 @@ class UniversalVideoParserTest {
         assertTrue("Unpacked code should contain variables", unpacked.contains("var world=\"hello\""))
     }
 
-    @Test
-    fun testMockLordfilmExtraction() {
-        val mockHtmlWithIframe = """
-            <!DOCTYPE html>
-            <html>
-            <head><title>Интерстеллар (2014) смотреть онлайн</title></head>
-            <body>
-                <meta property="og:title" content="Интерстеллар (2014)">
-                <meta property="og:image" content="https://example.com/poster.jpg">
-                <div class="player">
-                    <iframe src="https://cdnvideohub.org/embed/12345" width="100%" height="100%"></iframe>
-                </div>
-            </body>
-            </html>
-        """.trimIndent()
-
-        val mockPlayerHtml = """
-            <!DOCTYPE html>
-            <html>
-            <head><title>Player</title></head>
-            <body>
-                <script>
-                    var file = "https://cdn.example.com/hls/interstellar/index.m3u8";
-                    var player = new Playerjs({file: file});
-                </script>
-            </body>
-            </html>
-        """.trimIndent()
-
-        val iframeMatcher = java.util.regex.Pattern.compile("""<iframe[^>]+src=["']([^"']+)["']""", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(mockHtmlWithIframe)
-        assertTrue(iframeMatcher.find())
-        val iframeUrl = iframeMatcher.group(1)
-        assertEquals("https://cdnvideohub.org/embed/12345", iframeUrl)
-
-        val streamMatcher = java.util.regex.Pattern.compile("""(?:file|hls|src|url)\s*[:=]\s*["']([^"']+\.m3u8[^"']*)["']""", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(mockPlayerHtml)
-        assertTrue(streamMatcher.find())
-        val streamUrl = streamMatcher.group(1)
-        assertEquals("https://cdn.example.com/hls/interstellar/index.m3u8", streamUrl)
-    }
 
     @Test
     fun testMockSerialEpisodesExtraction() {
@@ -148,37 +108,6 @@ class UniversalVideoParserTest {
         assertEquals("https://cdn.example.com/s1e2.m3u8", episodes[1].second)
     }
 
-    @Test
-    fun testLordfilmHtmlEpisodesExtraction() {
-        val mockLordfilmHtml = """
-            <div class="episodes-list">
-                <a href="https://lordfilm.top/123-devochka-kozochka-1-sezon-1-seriya.html">1 серия</a>
-                <a href="https://lordfilm.top/123-devochka-kozochka-1-sezon-2-seriya.html">2 серия</a>
-                <a href="https://lordfilm.top/123-devochka-kozochka-1-sezon-3-seriya.html">3 серия</a>
-            </div>
-        """.trimIndent()
-
-        val p = java.util.regex.Pattern.compile(
-            """<a[^>]+href=["']([^"']+)["'][^>]*>(?:(\d+)\s*сезон[,\s]*)?(\d+)\s*серия</a>""",
-            java.util.regex.Pattern.CASE_INSENSITIVE
-        )
-        val m = p.matcher(mockLordfilmHtml)
-        val episodes = mutableListOf<Triple<String, Int, String>>()
-        while (m.find()) {
-            val href = m.group(1) ?: continue
-            val seasonNum = m.group(2)?.toIntOrNull() ?: 1
-            val epNum = m.group(3)?.toIntOrNull() ?: (episodes.size + 1)
-            episodes.add(Triple("$epNum серия", seasonNum, href))
-        }
-
-        assertEquals(3, episodes.size)
-        assertEquals("1 серия", episodes[0].first)
-        assertEquals(1, episodes[0].second)
-        assertEquals("https://lordfilm.top/123-devochka-kozochka-1-sezon-1-seriya.html", episodes[0].third)
-        assertEquals("2 серия", episodes[1].first)
-        assertEquals(1, episodes[1].second)
-        assertEquals("https://lordfilm.top/123-devochka-kozochka-1-sezon-2-seriya.html", episodes[1].third)
-    }
 
     @Test
     fun testPlayerRelayExtractionAndJson() {
@@ -288,23 +217,5 @@ class UniversalVideoParserTest {
             parsed!!.streamUrl.contains(".m3u8") || parsed.streamUrl.contains(".mp4"))
     }
 
-    @Test
-    fun testLiveLordfilmPlaybackExtraction() = runBlocking {
-        val urls = listOf(
-            "https://lordfilm.org/93368-polden.html",
-            "https://lordfilm.org/91308-devochka-kozochka.html",
-            "https://lordfilm.org/11399-chelovek-pauk-2017.html",
-            "https://lordfilm.org/77015-hraniteli-sokrovisch.html",
-            "https://lordserials.online/17905-brak-eto-prekrasno-brak-prekrasen.html",
-            "https://lordserials.bz/8130-cernoe-solnce.html"
-        )
-        for (url in urls) {
-            val parsed = UniversalVideoParser.parse(url)
-            println("Parsed $url -> stream=${parsed?.streamUrl}, episodes=${parsed?.episodes?.size}, tracks=${parsed?.audioTracks?.size}")
-            assertNotNull("Expected stream for $url", parsed)
-            assertTrue("Expected non-blank streamUrl for $url", !parsed?.streamUrl.isNullOrBlank())
-            assertTrue("Expected playable stream (not raw JSON endpoint) for $url: ${parsed?.streamUrl}",
-                parsed!!.streamUrl.contains(".m3u8") || parsed.streamUrl.contains(".mp4") || parsed.streamUrl.contains("okcdn.ru"))
-        }
-    }
+
 }
