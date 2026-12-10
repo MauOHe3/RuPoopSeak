@@ -244,7 +244,7 @@ fun TvSearchScreen(
             }
         }
 
-        // Фильтры по источникам (Rutube, VK, OK, Lordfilm)
+        // Фильтры по источникам (Rutube, VK, OK)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
