@@ -36,17 +36,17 @@ android {
         manifestPlaceholders["appAuthRedirectScheme"] = "rupoop"
     }
 
+    val releaseKeystoreFile = listOf(
+        file("keystore.jks"),
+        rootProject.file("keystore.jks"),
+        rootProject.file("rupoop-key"),
+        file("rupoop-key")
+    ).firstOrNull { it.exists() }
+
     signingConfigs {
         create("release") {
-            val keystoreFile = listOf(
-                file("keystore.jks"),
-                rootProject.file("keystore.jks"),
-                rootProject.file("rupoop-key"),
-                file("rupoop-key")
-            ).firstOrNull { it.exists() }
-
-            if (keystoreFile != null) {
-                storeFile = keystoreFile
+            if (releaseKeystoreFile != null) {
+                storeFile = releaseKeystoreFile
                 storePassword = System.getenv("KEYSTORE_PASSWORD") ?: localProperties.getProperty("KEYSTORE_PASSWORD") ?: ""
                 keyAlias = System.getenv("KEY_ALIAS") ?: localProperties.getProperty("KEY_ALIAS") ?: ""
                 keyPassword = System.getenv("KEY_PASSWORD") ?: localProperties.getProperty("KEY_PASSWORD") ?: ""
@@ -62,7 +62,11 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            signingConfig = signingConfigs.getByName("release")
+            // Sign only when a release keystore is available. Otherwise produce an
+            // unsigned APK so CI can still validate and publish build artifacts.
+            if (releaseKeystoreFile != null) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
     testOptions {
