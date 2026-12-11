@@ -62,6 +62,13 @@ object UniversalVideoParser {
         }
 
         try {
+            // Temporarily disable the Lordfilm integration.
+            val lowerUrl = url.lowercase()
+            if (lowerUrl.contains("lordfilm") || lowerUrl.contains("lordserial")) {
+                Log.i(TAG, "Lordfilm playback is temporarily disabled")
+                return@withContext null
+            }
+
             // 1. Direct stream link
             if (isDirectMediaUrl(url)) {
                 val fileName = url.substringBefore("?").split("/").lastOrNull() ?: "Медиа поток"

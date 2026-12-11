@@ -6,7 +6,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.santiago43rus.rupoop.network.RetrofitClient
-import com.santiago43rus.rupoop.network.LordfilmSearchEngine
 import com.santiago43rus.rupoop.network.VkSearchEngine
 import com.santiago43rus.rupoop.network.OkSearchEngine
 import com.santiago43rus.rupoop.util.PlayerState
@@ -254,7 +253,6 @@ class ContentFeedController(
                 }
                 try {
                     val platform = author.platform?.uppercase() ?: when {
-                        author.name.equals("Lordfilm", ignoreCase = true) || author.avatarUrl?.contains("lordfilm") == true -> "LORDFILM"
                         author.avatarUrl?.contains("ok.ru") == true -> "OK"
                         author.avatarUrl?.contains("vk.com") == true || author.avatarUrl?.contains("userapi") == true -> "VK"
                         else -> "RUTUBE"
@@ -282,10 +280,6 @@ class ContentFeedController(
                     } else null
 
                     val rawResults: List<SearchResult> = when (platform) {
-                        "LORDFILM" -> {
-                            hasMoreAuthorVideos = false
-                            LordfilmSearchEngine.getNovinki()
-                        }
                         "VK" -> {
                             hasMoreAuthorVideos = false
                             VkSearchEngine.getAuthorVideos(author.name)

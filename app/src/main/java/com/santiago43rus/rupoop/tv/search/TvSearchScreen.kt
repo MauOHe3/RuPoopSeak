@@ -38,6 +38,7 @@ import com.santiago43rus.rupoop.data.SearchResult
 import com.santiago43rus.rupoop.data.SearchSource
 import com.santiago43rus.rupoop.data.WatchHistoryItem
 import com.santiago43rus.rupoop.tv.components.TvRow
+import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
@@ -74,6 +75,11 @@ fun TvSearchScreen(
 
     val focusManager = LocalFocusManager.current
     val searchFocusRequester = remember { FocusRequester() }
+
+    LaunchedEffect(Unit) {
+        delay(150)
+        searchFocusRequester.requestFocus()
+    }
 
     val pageSize = 12
     var currentPage by remember(searchResults) { mutableIntStateOf(1) }
@@ -238,7 +244,7 @@ fun TvSearchScreen(
             }
         }
 
-        // Фильтры по источникам (Rutube, VK, OK, Lordfilm)
+        // Фильтры по источникам (Rutube, VK, OK)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
