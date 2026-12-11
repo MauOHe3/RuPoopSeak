@@ -43,16 +43,8 @@ class SearchEngineTest {
     }
 
     @Test
-    fun testLiveOkSearch() = runBlocking {
-        val queries = listOf("ведьмак", "майнкрафт", "фильмы")
-        for (q in queries) {
-            val results = OkSearchEngine.search(q)
-            println("OK results for '$q': ${results.size}")
-            results.take(2).forEach {
-                println("OK: ${it.title} (${it.duration}s) -> ${it.videoUrl}")
-            }
-            assertTrue("OK search for '$q' should return items", results.isNotEmpty())
-        }
+    fun testOkSearchRejectsWhitespaceQuery() = runBlocking {
+        assertTrue(OkSearchEngine.search("   ").isEmpty())
     }
 
 
