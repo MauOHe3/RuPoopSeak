@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.tv.material3.*
+import kotlinx.coroutines.delay
 import com.santiago43rus.rupoop.data.SearchResult
 
 private data class TvMenuItem(val id: String, val title: String, val icon: ImageVector)
@@ -50,6 +51,7 @@ fun TvVideoMenuDialog(
     val firstItemFocusRequester = remember { FocusRequester() }
 
     LaunchedEffect(Unit) {
+        delay(100)
         firstItemFocusRequester.requestFocus()
     }
 

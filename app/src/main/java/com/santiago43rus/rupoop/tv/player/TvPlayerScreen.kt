@@ -106,7 +106,11 @@ fun TvPlayerScreen(
         }
     }
 
-    LaunchedEffect(Unit) {
+    // PlayerView is hosted in AndroidView; wait until the Compose focus target
+    // is attached before requesting focus. This avoids losing the initial
+    // D-pad focus on slower Android TV devices.
+    LaunchedEffect(currentVideo) {
+        delay(100)
         focusRequester.requestFocus()
     }
 

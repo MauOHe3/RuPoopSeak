@@ -4,7 +4,6 @@ import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.santiago43rus.rupoop.network.LordfilmSearchEngine
 import com.santiago43rus.rupoop.network.OkSearchEngine
 import com.santiago43rus.rupoop.network.RetrofitClient
 import com.santiago43rus.rupoop.network.VkSearchEngine
@@ -22,8 +21,7 @@ enum class SearchSource(val displayName: String) {
     ALL("Все"),
     RUTUBE("Rutube"),
     VK("ВКонтакте"),
-    OK("Одноклассники"),
-    LORDFILM("Lordfilm")
+    OK("Одноклассники")
 }
 
 class SearchController(
@@ -187,9 +185,6 @@ class SearchController(
             SearchSource.OK -> {
                 OkSearchEngine.search(query)
             }
-            SearchSource.LORDFILM -> {
-                LordfilmSearchEngine.search(query)
-            }
             SearchSource.ALL -> {
                 val rutubeDeferred = scope.async(Dispatchers.IO) {
                     try {
@@ -215,21 +210,10 @@ class SearchController(
                         emptyList<SearchResult>()
                     }
                 }
-                val lordfilmDeferred = scope.async(Dispatchers.IO) {
-                    try {
-                        LordfilmSearchEngine.search(query)
-                    } catch (e: Exception) {
-                        Log.e("Rupoop", "Lordfilm search error in ALL mode", e)
-                        emptyList<SearchResult>()
-                    }
-                }
-
                 val rutubeRes = rutubeDeferred.await()
                 val vkRes = vkDeferred.await()
                 val okRes = okDeferred.await()
-                val lordfilmRes = lordfilmDeferred.await()
-
-                interleaveResults(listOf(rutubeRes, vkRes, okRes, lordfilmRes))
+                interleaveResults(listOf(rutubeRes, vkRes, okRes))
             }
         }
     }

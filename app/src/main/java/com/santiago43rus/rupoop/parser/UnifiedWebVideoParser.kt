@@ -36,6 +36,11 @@ object UnifiedWebVideoParser {
     suspend fun parse(url: String): ParsedVideo? = withContext(Dispatchers.IO) {
         try {
             val normalizedUrl = normalizeUrl(url)
+            val lowerUrl = normalizedUrl.lowercase()
+            if (lowerUrl.contains("lordfilm") || lowerUrl.contains("lordserial")) {
+                Log.i(TAG, "Lordfilm playback is temporarily disabled")
+                return@withContext null
+            }
 
             // Direct check for specific dedicated platforms
             if (UniversalVideoParser.isRutubeUrl(normalizedUrl)) {
@@ -132,13 +137,13 @@ object UnifiedWebVideoParser {
                 )
             }
 
-            // 4. Special handling for CdnVideoHub player (Lordfilm modern player component)
+            // 4. Special handling for CdnVideoHub player
             val cdnVideoHubResult = parseCdnVideoHub(html, normalizedUrl, title, thumbnail, hostName)
             if (cdnVideoHubResult != null) {
                 return@withContext cdnVideoHubResult.copy(videoUrl = url)
             }
 
-            // 4.5. Lordfilm player-relay (data-player-anime-id / data-player-slot via mod=player)
+            // 4.5. Player-relay (data-player-anime-id / data-player-slot via mod=player)
             val foundPlayerVideos = mutableListOf<ParsedVideo>()
             val relayIframes = mutableListOf<String>()
             val relaySlots = extractPlayerRelayRequests(html)
@@ -435,7 +440,7 @@ object UnifiedWebVideoParser {
             }
         }
 
-        // 4. HTML links / buttons on Lordfilm and DLE serial pages (e.g., <a href="...-1-seriya.html">1 серия</a>)
+        // 4. HTML links / buttons on DLE serial pages (e.g., <a href="...-1-seriya.html">1 серия</a>)
         if (list.isEmpty()) {
             val p4 = Pattern.compile(
                 """<a[^>]+href=["']([^"']+)["'][^>]*>(?:(\d+)\s*сезон[,\s]*)?(\d+)\s*серия<\/a>""",
@@ -925,7 +930,7 @@ object UnifiedWebVideoParser {
             val uri = URI(pageUrl)
             "${uri.scheme}://${uri.host}"
         } catch (_: Exception) {
-            "https://lordfilm.top"
+            "https://example.com"
         }
     }
 
@@ -1121,8 +1126,6 @@ object UnifiedWebVideoParser {
         return rawTitle
             .replace(Regex("""(?i)\s*(?:смотреть онлайн|в хорошем качестве|hd\s*\d+|1080p|720p|бесплатно|все серии).*"""), "")
             .replace(" - Смотреть онлайн", "")
-            .replace(" | Lordfilm", "")
-            .replace(" | Лордфильм", "")
             .replace(" | Киного", "")
             .replace(" | HDRezka", "")
             .replace(" | Rezka", "")

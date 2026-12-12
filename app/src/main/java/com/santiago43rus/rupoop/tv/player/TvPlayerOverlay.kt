@@ -30,6 +30,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.*
+import kotlinx.coroutines.delay
 import com.santiago43rus.rupoop.data.SearchResult
 import com.santiago43rus.rupoop.parser.AudioTrackSource
 import com.santiago43rus.rupoop.parser.Episode
@@ -63,8 +64,11 @@ fun TvPlayerOverlay(
 
     var lastDownPressTime by remember { mutableLongStateOf(0L) }
 
-    LaunchedEffect(Unit) {
-        playPauseFocusRequester.requestFocus()
+    LaunchedEffect(currentVideo) {
+        if (currentVideo != null) {
+            delay(100)
+            playPauseFocusRequester.requestFocus()
+        }
     }
 
     // Выделение доступных сезонов

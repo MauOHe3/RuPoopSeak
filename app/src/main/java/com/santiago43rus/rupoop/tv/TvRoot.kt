@@ -17,6 +17,8 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
@@ -38,6 +40,7 @@ import com.santiago43rus.rupoop.tv.subscriptions.TvAuthorScreen
 import com.santiago43rus.rupoop.tv.subscriptions.TvSubscriptionsScreen
 import com.santiago43rus.rupoop.tv.theme.RupoopTvTheme
 import com.santiago43rus.rupoop.util.PlayerState
+import kotlinx.coroutines.delay
 
 enum class TvNavSection(val title: String, val icon: ImageVector) {
     HOME("Главная", Icons.Default.Home),
@@ -64,6 +67,15 @@ fun TvRoot(
     var currentPlaybackQuality by remember { mutableStateOf("Авто") }
 
     val snackbarHostState = remember { SnackbarHostState() }
+    val homeNavFocusRequester = remember { FocusRequester() }
+
+    // Restore a predictable D-pad focus target after leaving the player or modal screens.
+    LaunchedEffect(vm.playerState, viewingAuthor, isLoginScreenOpen) {
+        if (vm.playerState != PlayerState.FULL && viewingAuthor == null && !isLoginScreenOpen) {
+            delay(100)
+            homeNavFocusRequester.requestFocus()
+        }
+    }
 
     // Сбор системных сообщений snackbarMessage на ТВ
     LaunchedEffect(Unit) {
@@ -244,6 +256,7 @@ fun TvRoot(
                                     focusedContentColor = androidx.compose.ui.graphics.Color.White
                                 ),
                                 modifier = Modifier
+                                    .then(if (section == TvNavSection.HOME) Modifier.focusRequester(homeNavFocusRequester) else Modifier)
                                     .fillMaxWidth()
                                     .height(68.dp)
                             ) {
