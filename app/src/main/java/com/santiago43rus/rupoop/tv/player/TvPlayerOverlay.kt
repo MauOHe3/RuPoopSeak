@@ -41,6 +41,7 @@ import com.santiago43rus.rupoop.util.formatDuration
 fun TvPlayerOverlay(
     currentVideo: SearchResult?,
     currentPositionMs: Long,
+    seekPreviewPositionMs: Long? = null,
     durationMs: Long,
     isPlaying: Boolean,
     episodes: List<Episode>,
@@ -123,7 +124,8 @@ fun TvPlayerOverlay(
 
             // Фокусируемый Прогресс-бар с текущей позицией
             var isProgressFocused by remember { mutableStateOf(false) }
-            val progress = if (durationMs > 0) (currentPositionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f) else 0f
+            val displayedPositionMs = (seekPreviewPositionMs ?: currentPositionMs).coerceAtLeast(0L)
+            val progress = if (durationMs > 0) (displayedPositionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f) else 0f
 
             Column(
                 modifier = Modifier
@@ -166,13 +168,13 @@ fun TvPlayerOverlay(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    val posSec = currentPositionMs / 1000
+                    val posSec = displayedPositionMs / 1000
                     val durSec = durationMs / 1000
                     Text(
                         text = formatDuration(posSec),
-                        color = if (isProgressFocused) colorScheme.primary else colorScheme.onBackground,
+                        color = if (isProgressFocused || seekPreviewPositionMs != null) colorScheme.primary else colorScheme.onBackground,
                         fontSize = 14.sp,
-                        fontWeight = if (isProgressFocused) FontWeight.Bold else FontWeight.Normal
+                        fontWeight = if (isProgressFocused || seekPreviewPositionMs != null) FontWeight.Bold else FontWeight.Normal
                     )
                     Text(
                         text = formatDuration(durSec),

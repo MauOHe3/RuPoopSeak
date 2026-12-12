@@ -74,6 +74,26 @@ fun TvPlayerScreen(
 
     val seekStepDurationMs = (seekStepDurationSeconds * 1000L).coerceAtLeast(5000L)
 
+    var seekPreviewPositionMs by remember(currentVideo) { mutableStateOf<Long?>(null) }
+    var seekPreviewResetJob by remember(currentVideo) { mutableStateOf<Job?>(null) }
+
+    fun seekBy(deltaMs: Long) {
+        val basePositionMs = seekPreviewPositionMs ?: exoPlayer.currentPosition.coerceAtLeast(0L)
+        val mediaDurationMs = exoPlayer.duration
+        val targetPositionMs = if (mediaDurationMs > 0L) {
+            (basePositionMs + deltaMs).coerceIn(0L, mediaDurationMs)
+        } else {
+            (basePositionMs + deltaMs).coerceAtLeast(0L)
+        }
+        seekPreviewPositionMs = targetPositionMs
+        onSeekRelative(deltaMs)
+        seekPreviewResetJob?.cancel()
+        seekPreviewResetJob = coroutineScope.launch {
+            delay(1200)
+            seekPreviewPositionMs = null
+        }
+    }
+
     fun scheduleAutoHide() {
         autoHideJob?.cancel()
         if (isPlaying && !showInfoPanel && !showSettingsDialog) {
@@ -170,13 +190,13 @@ fun TvPlayerScreen(
                                         true
                                     }
                                     Key.DirectionLeft, Key.MediaRewind -> {
-                                        onSeekRelative(-effectiveStep)
+                                        seekBy(-effectiveStep)
                                         showControls = true
                                         scheduleAutoHide()
                                         true
                                     }
                                     Key.DirectionRight, Key.MediaFastForward -> {
-                                        onSeekRelative(effectiveStep)
+                                        seekBy(effectiveStep)
                                         showControls = true
                                         scheduleAutoHide()
                                         true
@@ -234,6 +254,7 @@ fun TvPlayerScreen(
             TvPlayerOverlay(
                 currentVideo = currentVideo,
                 currentPositionMs = currentPositionMs,
+                seekPreviewPositionMs = seekPreviewPositionMs,
                 durationMs = durationMs,
                 isPlaying = isPlaying,
                 episodes = episodes,
@@ -242,7 +263,7 @@ fun TvPlayerScreen(
                 selectedAudioTrackId = selectedAudioTrackId,
                 seekStepDurationMs = seekStepDurationMs,
                 onPlayPause = onPlayPause,
-                onSeekRelative = onSeekRelative,
+                onSeekRelative = { deltaMs -> seekBy(deltaMs) },
                 onPlayNext = onPlayNext,
                 onPlayPrevious = onPlayPrevious,
                 onEpisodeSelect = onEpisodeSelect,
