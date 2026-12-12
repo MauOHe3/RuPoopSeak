@@ -138,10 +138,10 @@ fun TvRoot(
                             vm.exoPlayer.play()
                         }
                     },
-                    onSeekRelative = { offsetMs ->
-                        val duration = vm.exoPlayer.duration.coerceAtLeast(0L)
-                        val targetPos = (vm.exoPlayer.currentPosition + offsetMs).coerceIn(0L, duration)
-                        vm.exoPlayer.seekTo(targetPos)
+                    onSeekTo = { targetPos ->
+                        val duration = vm.exoPlayer.duration
+                        val safeTarget = if (duration > 0L) targetPos.coerceIn(0L, duration) else targetPos.coerceAtLeast(0L)
+                        vm.exoPlayer.seekTo(safeTarget)
                     },
                     onClosePlayer = {
                         vm.closePlayer()

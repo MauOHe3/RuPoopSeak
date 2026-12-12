@@ -28,6 +28,11 @@ import com.santiago43rus.rupoop.parser.Episode
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.math.abs
+
+private const val SEEK_INPUT_DEBOUNCE_MS = 180L
+private const val SEEK_PREVIEW_SYNC_TIMEOUT_MS = 3_000L
+private const val SEEK_POSITION_TOLERANCE_MS = 1_500L
 
 @OptIn(UnstableApi::class)
 @Composable
@@ -46,7 +51,7 @@ fun TvPlayerScreen(
     seekStepDurationSeconds: Int = 10,
     onQualitySelected: (String) -> Unit = {},
     onPlayPause: () -> Unit,
-    onSeekRelative: (Long) -> Unit,
+    onSeekTo: (Long) -> Unit,
     onClosePlayer: () -> Unit,
     onPlayNext: () -> Unit,
     onPlayPrevious: () -> Unit,
@@ -75,7 +80,7 @@ fun TvPlayerScreen(
     val seekStepDurationMs = (seekStepDurationSeconds * 1000L).coerceAtLeast(5000L)
 
     var seekPreviewPositionMs by remember(currentVideo) { mutableStateOf<Long?>(null) }
-    var seekPreviewResetJob by remember(currentVideo) { mutableStateOf<Job?>(null) }
+    var pendingSeekJob by remember { mutableStateOf<Job?>(null) }
 
     fun seekBy(deltaMs: Long) {
         val basePositionMs = seekPreviewPositionMs ?: exoPlayer.currentPosition.coerceAtLeast(0L)
@@ -86,10 +91,17 @@ fun TvPlayerScreen(
             (basePositionMs + deltaMs).coerceAtLeast(0L)
         }
         seekPreviewPositionMs = targetPositionMs
-        onSeekRelative(deltaMs)
-        seekPreviewResetJob?.cancel()
-        seekPreviewResetJob = coroutineScope.launch {
-            delay(1200)
+        pendingSeekJob?.cancel()
+        pendingSeekJob = coroutineScope.launch {
+            delay(SEEK_INPUT_DEBOUNCE_MS)
+            onSeekTo(targetPositionMs)
+            repeat((SEEK_PREVIEW_SYNC_TIMEOUT_MS / 250L).toInt()) {
+                delay(250)
+                if (abs(exoPlayer.currentPosition - targetPositionMs) <= SEEK_POSITION_TOLERANCE_MS) {
+                    seekPreviewPositionMs = null
+                    return@launch
+                }
+            }
             seekPreviewPositionMs = null
         }
     }
@@ -105,6 +117,8 @@ fun TvPlayerScreen(
     }
 
     LaunchedEffect(currentVideo) {
+        pendingSeekJob?.cancel()
+        seekPreviewPositionMs = null
         showControls = true
         scheduleAutoHide()
     }
