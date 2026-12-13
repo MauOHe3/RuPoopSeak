@@ -254,22 +254,6 @@ fun TvPlayerScreen(
                 } else false
             }
     ) {
-        if (showExitPrompt) {
-            androidx.compose.material3.Surface(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = 48.dp),
-                shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
-                color = Color.Black.copy(alpha = 0.42f)
-            ) {
-                androidx.compose.material3.Text(
-                    text = "Нажмите ещё раз, чтобы выйти",
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp),
-                    color = Color.White.copy(alpha = 0.82f)
-                )
-            }
-        }
-
         // Видеоповерхность ExoPlayer
         AndroidView(
             factory = { ctx ->
@@ -286,6 +270,22 @@ fun TvPlayerScreen(
             },
             modifier = Modifier.fillMaxSize()
         )
+
+        if (showExitPrompt) {
+            androidx.compose.material3.Surface(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 48.dp),
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
+                color = Color.Black.copy(alpha = 0.42f)
+            ) {
+                androidx.compose.material3.Text(
+                    text = "Нажмите ещё раз, чтобы выйти",
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp),
+                    color = Color.White.copy(alpha = 0.82f)
+                )
+            }
+        }
 
         // Анимация загрузки (крутящийся кружок) во время буферизации
         if (isBuffering) {
