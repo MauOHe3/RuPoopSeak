@@ -65,6 +65,14 @@ fun TvRoot(
     var isLoginScreenOpen by remember { mutableStateOf(false) }
     var activeMenuVideo by remember { mutableStateOf<SearchResult?>(null) }
     var currentPlaybackQuality by remember { mutableStateOf("Авто") }
+    var suppressBackAfterPlayerExit by remember { mutableStateOf(false) }
+
+    LaunchedEffect(suppressBackAfterPlayerExit) {
+        if (suppressBackAfterPlayerExit) {
+            delay(750)
+            suppressBackAfterPlayerExit = false
+        }
+    }
 
     val snackbarHostState = remember { SnackbarHostState() }
     val homeNavFocusRequester = remember { FocusRequester() }
@@ -85,9 +93,11 @@ fun TvRoot(
     }
 
     // Обработка кнопки Back: если не на Главной, переключаемся на Главную, иначе выход
-    val canHandleBack = selectedSection != TvNavSection.HOME || viewingAuthor != null || isLoginScreenOpen || vm.playerState == PlayerState.FULL
+    val canHandleBack = selectedSection != TvNavSection.HOME || viewingAuthor != null || isLoginScreenOpen || vm.playerState == PlayerState.FULL || suppressBackAfterPlayerExit
     BackHandler(enabled = canHandleBack) {
-        if (viewingAuthor != null) {
+        if (suppressBackAfterPlayerExit) {
+            suppressBackAfterPlayerExit = false
+        } else if (viewingAuthor != null) {
             viewingAuthor = null
             if (returnToPlayerFromAuthor) {
                 returnToPlayerFromAuthor = false
@@ -144,6 +154,7 @@ fun TvRoot(
                         vm.exoPlayer.seekTo(safeTarget)
                     },
                     onClosePlayer = {
+                        suppressBackAfterPlayerExit = true
                         vm.closePlayer()
                     },
                     onPlayNext = {
