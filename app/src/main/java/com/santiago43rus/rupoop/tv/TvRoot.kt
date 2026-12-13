@@ -299,7 +299,12 @@ fun TvRoot(
                                 },
                                 shape = ClickableSurfaceDefaults.shape(
                                     shape = if (isSelected) {
-                                        RoundedCornerShape(topStart = 14.dp, bottomStart = 14.dp)
+                                        RoundedCornerShape(
+                                            topStart = 14.dp,
+                                            bottomStart = 14.dp,
+                                            topEnd = 24.dp,
+                                            bottomEnd = 24.dp
+                                        )
                                     } else {
                                         RoundedCornerShape(12.dp)
                                     }
