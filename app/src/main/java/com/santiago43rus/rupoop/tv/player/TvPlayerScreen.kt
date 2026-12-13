@@ -17,6 +17,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
@@ -275,14 +276,15 @@ fun TvPlayerScreen(
             androidx.compose.material3.Surface(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(bottom = 48.dp),
+                    .padding(bottom = 120.dp),
                 shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
                 color = Color.Black.copy(alpha = 0.42f)
             ) {
                 androidx.compose.material3.Text(
                     text = "Нажмите ещё раз, чтобы выйти",
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp),
-                    color = Color.White.copy(alpha = 0.82f)
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 7.dp),
+                    color = Color.White.copy(alpha = 0.82f),
+                    fontSize = 14.sp
                 )
             }
         }
