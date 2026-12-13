@@ -3,6 +3,7 @@ package com.santiago43rus.rupoop.tv
 import androidx.activity.compose.BackHandler
 import androidx.annotation.OptIn
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -17,12 +18,22 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import androidx.media3.common.util.UnstableApi
 import androidx.tv.material3.*
 import com.santiago43rus.rupoop.*
@@ -41,6 +52,7 @@ import com.santiago43rus.rupoop.tv.subscriptions.TvSubscriptionsScreen
 import com.santiago43rus.rupoop.tv.theme.RupoopTvTheme
 import com.santiago43rus.rupoop.util.PlayerState
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 enum class TvNavSection(val title: String, val icon: ImageVector) {
     HOME("Главная", Icons.Default.Home),
@@ -65,15 +77,27 @@ fun TvRoot(
     var isLoginScreenOpen by remember { mutableStateOf(false) }
     var activeMenuVideo by remember { mutableStateOf<SearchResult?>(null) }
     var currentPlaybackQuality by remember { mutableStateOf("Авто") }
+    var focusedNavSection by remember { mutableStateOf(TvNavSection.HOME) }
+    var navMenuHasFocus by remember { mutableStateOf(false) }
+    var suppressBackAfterPlayerExit by remember { mutableStateOf(false) }
+
+    LaunchedEffect(suppressBackAfterPlayerExit) {
+        if (suppressBackAfterPlayerExit) {
+            delay(750)
+            suppressBackAfterPlayerExit = false
+        }
+    }
 
     val snackbarHostState = remember { SnackbarHostState() }
-    val homeNavFocusRequester = remember { FocusRequester() }
+    val navFocusRequesters = remember { TvNavSection.entries.associateWith { FocusRequester() } }
+    val navFocusManager = LocalFocusManager.current
+    val navCoroutineScope = rememberCoroutineScope()
 
     // Restore a predictable D-pad focus target after leaving the player or modal screens.
     LaunchedEffect(vm.playerState, viewingAuthor, isLoginScreenOpen) {
         if (vm.playerState != PlayerState.FULL && viewingAuthor == null && !isLoginScreenOpen) {
             delay(100)
-            homeNavFocusRequester.requestFocus()
+            navFocusRequesters.getValue(selectedSection).requestFocus()
         }
     }
 
@@ -85,9 +109,11 @@ fun TvRoot(
     }
 
     // Обработка кнопки Back: если не на Главной, переключаемся на Главную, иначе выход
-    val canHandleBack = selectedSection != TvNavSection.HOME || viewingAuthor != null || isLoginScreenOpen || vm.playerState == PlayerState.FULL
+    val canHandleBack = selectedSection != TvNavSection.HOME || viewingAuthor != null || isLoginScreenOpen || vm.playerState == PlayerState.FULL || suppressBackAfterPlayerExit
     BackHandler(enabled = canHandleBack) {
-        if (viewingAuthor != null) {
+        if (suppressBackAfterPlayerExit) {
+            suppressBackAfterPlayerExit = false
+        } else if (viewingAuthor != null) {
             viewingAuthor = null
             if (returnToPlayerFromAuthor) {
                 returnToPlayerFromAuthor = false
@@ -98,10 +124,15 @@ fun TvRoot(
         } else if (isLoginScreenOpen) {
             isLoginScreenOpen = false
         } else if (selectedSection != TvNavSection.HOME) {
-            if (selectedSection == TvNavSection.SEARCH) {
-                vm.updateSearchQuery("")
+            if (!navMenuHasFocus) {
+                navFocusRequesters.getValue(selectedSection).requestFocus()
+            } else {
+                if (selectedSection == TvNavSection.SEARCH) {
+                    vm.updateSearchQuery("")
+                }
+                selectedSection = TvNavSection.HOME
+                navFocusRequesters.getValue(TvNavSection.HOME).requestFocus()
             }
-            selectedSection = TvNavSection.HOME
         }
     }
 
@@ -138,12 +169,13 @@ fun TvRoot(
                             vm.exoPlayer.play()
                         }
                     },
-                    onSeekRelative = { offsetMs ->
-                        val duration = vm.exoPlayer.duration.coerceAtLeast(0L)
-                        val targetPos = (vm.exoPlayer.currentPosition + offsetMs).coerceIn(0L, duration)
-                        vm.exoPlayer.seekTo(targetPos)
+                    onSeekTo = { targetPos ->
+                        val duration = vm.exoPlayer.duration
+                        val safeTarget = if (duration > 0L) targetPos.coerceIn(0L, duration) else targetPos.coerceAtLeast(0L)
+                        vm.exoPlayer.seekTo(safeTarget)
                     },
                     onClosePlayer = {
+                        suppressBackAfterPlayerExit = true
                         vm.closePlayer()
                     },
                     onPlayNext = {
@@ -240,24 +272,68 @@ fun TvRoot(
                             .width(116.dp)
                             .fillMaxHeight()
                             .background(colorScheme.surface)
-                            .padding(vertical = 24.dp, horizontal = 8.dp),
+                            .padding(vertical = 24.dp)
+                            .focusGroup()
+                            .zIndex(1f)
+                            .onPreviewKeyEvent { event ->
+                                if (event.type == KeyEventType.KeyDown) {
+                                    when {
+                                        event.key == Key.DirectionUp && focusedNavSection == TvNavSection.SEARCH -> {
+                                            navFocusRequesters.getValue(TvNavSection.SETTINGS).requestFocus()
+                                            true
+                                        }
+                                        event.key == Key.DirectionDown && focusedNavSection == TvNavSection.SETTINGS -> {
+                                            navFocusRequesters.getValue(TvNavSection.SEARCH).requestFocus()
+                                            true
+                                        }
+                                        else -> false
+                                    }
+                                } else false
+                            },
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        TvNavSection.entries.forEach { section ->
+                        listOf(TvNavSection.SEARCH, TvNavSection.HOME, TvNavSection.SUBSCRIPTIONS, TvNavSection.LIBRARY, TvNavSection.SETTINGS).forEach { section ->
                             val isSelected = selectedSection == section
                             Surface(
-                                onClick = { selectedSection = section },
-                                shape = ClickableSurfaceDefaults.shape(shape = RoundedCornerShape(12.dp)),
+                                onClick = {
+                                    selectedSection = section
+                                    navCoroutineScope.launch {
+                                        delay(200)
+                                        navFocusManager.moveFocus(FocusDirection.Right)
+                                    }
+                                },
+                                shape = ClickableSurfaceDefaults.shape(
+                                    shape = if (isSelected) {
+                                        RoundedCornerShape(
+                                            topStart = 14.dp,
+                                            bottomStart = 14.dp,
+                                            topEnd = 24.dp,
+                                            bottomEnd = 24.dp
+                                        )
+                                    } else {
+                                        RoundedCornerShape(12.dp)
+                                    }
+                                ),
                                 colors = ClickableSurfaceDefaults.colors(
-                                    containerColor = if (isSelected) colorScheme.onSurface else colorScheme.surface,
-                                    contentColor = if (isSelected) colorScheme.surface else colorScheme.onSurfaceVariant,
-                                    focusedContainerColor = if (isSelected) androidx.compose.ui.graphics.Color(0xFF333333) else com.santiago43rus.rupoop.theme.RupoopRed,
-                                    focusedContentColor = androidx.compose.ui.graphics.Color.White
+                                    containerColor = if (isSelected) colorScheme.background else colorScheme.surface,
+                                    contentColor = if (isSelected) colorScheme.onBackground else colorScheme.onSurfaceVariant,
+                                    focusedContainerColor = if (isSelected) colorScheme.background else colorScheme.surfaceVariant,
+                                    focusedContentColor = colorScheme.onSurface
                                 ),
                                 modifier = Modifier
-                                    .then(if (section == TvNavSection.HOME) Modifier.focusRequester(homeNavFocusRequester) else Modifier)
-                                    .fillMaxWidth()
+                                    .padding(start = 8.dp)
+                                    .then(
+                                        when (section) {
+                                            else -> Modifier
+                                        }
+                                    )
+                                    .focusRequester(navFocusRequesters.getValue(section))
+                                    .onFocusChanged {
+                                        navMenuHasFocus = it.isFocused
+                                        if (it.isFocused) focusedNavSection = section
+                                    }
+                                    .then(if (isSelected) Modifier.requiredWidth(124.dp) else Modifier.fillMaxWidth())
                                     .height(68.dp)
                             ) {
                                 Column(
@@ -288,7 +364,11 @@ fun TvRoot(
                             .weight(1f)
                             .fillMaxHeight()
                     ) {
-                        Crossfade(targetState = selectedSection, label = "TvNavTransition") { section ->
+                        Crossfade(
+                            targetState = selectedSection,
+                            animationSpec = tween(durationMillis = 180),
+                            label = "TvNavTransition"
+                        ) { section ->
                             when (section) {
                                 TvNavSection.HOME -> {
                                     TvHomeScreen(

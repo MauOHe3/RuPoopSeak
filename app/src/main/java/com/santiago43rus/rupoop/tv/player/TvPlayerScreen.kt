@@ -7,6 +7,7 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -16,6 +17,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
@@ -28,6 +30,12 @@ import com.santiago43rus.rupoop.parser.Episode
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.math.abs
+
+private const val SEEK_INPUT_DEBOUNCE_MS = 180L
+private const val SEEK_PREVIEW_SYNC_TIMEOUT_MS = 3_000L
+private const val SEEK_POSITION_TOLERANCE_MS = 1_500L
+private const val EXIT_CONFIRMATION_WINDOW_MS = 2_000L
 
 @OptIn(UnstableApi::class)
 @Composable
@@ -46,7 +54,7 @@ fun TvPlayerScreen(
     seekStepDurationSeconds: Int = 10,
     onQualitySelected: (String) -> Unit = {},
     onPlayPause: () -> Unit,
-    onSeekRelative: (Long) -> Unit,
+    onSeekTo: (Long) -> Unit,
     onClosePlayer: () -> Unit,
     onPlayNext: () -> Unit,
     onPlayPrevious: () -> Unit,
@@ -67,12 +75,41 @@ fun TvPlayerScreen(
     var showInfoPanel by remember { mutableStateOf(false) }
     var showSettingsDialog by remember { mutableStateOf(false) }
     var autoHideJob by remember { mutableStateOf<Job?>(null) }
+    var exitPromptJob by remember { mutableStateOf<Job?>(null) }
+    var showExitPrompt by remember { mutableStateOf(false) }
     val focusRequester = remember { FocusRequester() }
 
     var currentPositionMs by remember { mutableLongStateOf(exoPlayer.currentPosition) }
     var durationMs by remember { mutableLongStateOf(exoPlayer.duration.coerceAtLeast(0L)) }
 
     val seekStepDurationMs = (seekStepDurationSeconds * 1000L).coerceAtLeast(5000L)
+
+    var seekPreviewPositionMs by remember(currentVideo) { mutableStateOf<Long?>(null) }
+    var pendingSeekJob by remember { mutableStateOf<Job?>(null) }
+
+    fun seekBy(deltaMs: Long) {
+        val basePositionMs = seekPreviewPositionMs ?: exoPlayer.currentPosition.coerceAtLeast(0L)
+        val mediaDurationMs = exoPlayer.duration
+        val targetPositionMs = if (mediaDurationMs > 0L) {
+            (basePositionMs + deltaMs).coerceIn(0L, mediaDurationMs)
+        } else {
+            (basePositionMs + deltaMs).coerceAtLeast(0L)
+        }
+        seekPreviewPositionMs = targetPositionMs
+        pendingSeekJob?.cancel()
+        pendingSeekJob = coroutineScope.launch {
+            delay(SEEK_INPUT_DEBOUNCE_MS)
+            onSeekTo(targetPositionMs)
+            repeat((SEEK_PREVIEW_SYNC_TIMEOUT_MS / 250L).toInt()) {
+                delay(250)
+                if (abs(exoPlayer.currentPosition - targetPositionMs) <= SEEK_POSITION_TOLERANCE_MS) {
+                    seekPreviewPositionMs = null
+                    return@launch
+                }
+            }
+            seekPreviewPositionMs = null
+        }
+    }
 
     fun scheduleAutoHide() {
         autoHideJob?.cancel()
@@ -85,6 +122,8 @@ fun TvPlayerScreen(
     }
 
     LaunchedEffect(currentVideo) {
+        pendingSeekJob?.cancel()
+        seekPreviewPositionMs = null
         showControls = true
         scheduleAutoHide()
     }
@@ -125,8 +164,17 @@ fun TvPlayerScreen(
             scheduleAutoHide()
         } else if (showControls) {
             showControls = false
-        } else {
+        } else if (showExitPrompt) {
+            exitPromptJob?.cancel()
+            showExitPrompt = false
             onClosePlayer()
+        } else {
+            showExitPrompt = true
+            exitPromptJob?.cancel()
+            exitPromptJob = coroutineScope.launch {
+                delay(EXIT_CONFIRMATION_WINDOW_MS)
+                showExitPrompt = false
+            }
         }
     }
 
@@ -164,19 +212,25 @@ fun TvPlayerScreen(
                                 val effectiveStep = seekStepDurationMs * repeatMultiplier
                                 when (event.key) {
                                     Key.DirectionCenter, Key.Enter, Key.NumPadEnter, Key.Spacebar -> {
+                                        exitPromptJob?.cancel()
+                                        showExitPrompt = false
                                         onPlayPause()
                                         showControls = true
                                         scheduleAutoHide()
                                         true
                                     }
                                     Key.DirectionLeft, Key.MediaRewind -> {
-                                        onSeekRelative(-effectiveStep)
+                                        exitPromptJob?.cancel()
+                                        showExitPrompt = false
+                                        seekBy(-effectiveStep)
                                         showControls = true
                                         scheduleAutoHide()
                                         true
                                     }
                                     Key.DirectionRight, Key.MediaFastForward -> {
-                                        onSeekRelative(effectiveStep)
+                                        exitPromptJob?.cancel()
+                                        showExitPrompt = false
+                                        seekBy(effectiveStep)
                                         showControls = true
                                         scheduleAutoHide()
                                         true
@@ -218,6 +272,23 @@ fun TvPlayerScreen(
             modifier = Modifier.fillMaxSize()
         )
 
+        if (showExitPrompt) {
+            androidx.compose.material3.Surface(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 120.dp),
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
+                color = Color.Black.copy(alpha = 0.42f)
+            ) {
+                androidx.compose.material3.Text(
+                    text = "Нажмите ещё раз, чтобы выйти",
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 7.dp),
+                    color = Color.White.copy(alpha = 0.82f),
+                    fontSize = 14.sp
+                )
+            }
+        }
+
         // Анимация загрузки (крутящийся кружок) во время буферизации
         if (isBuffering) {
             CircularProgressIndicator(
@@ -234,6 +305,7 @@ fun TvPlayerScreen(
             TvPlayerOverlay(
                 currentVideo = currentVideo,
                 currentPositionMs = currentPositionMs,
+                seekPreviewPositionMs = seekPreviewPositionMs,
                 durationMs = durationMs,
                 isPlaying = isPlaying,
                 episodes = episodes,
@@ -242,7 +314,7 @@ fun TvPlayerScreen(
                 selectedAudioTrackId = selectedAudioTrackId,
                 seekStepDurationMs = seekStepDurationMs,
                 onPlayPause = onPlayPause,
-                onSeekRelative = onSeekRelative,
+                onSeekRelative = { deltaMs -> seekBy(deltaMs) },
                 onPlayNext = onPlayNext,
                 onPlayPrevious = onPlayPrevious,
                 onEpisodeSelect = onEpisodeSelect,
