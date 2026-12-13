@@ -33,6 +33,7 @@ import kotlin.math.abs
 private const val SEEK_INPUT_DEBOUNCE_MS = 180L
 private const val SEEK_PREVIEW_SYNC_TIMEOUT_MS = 3_000L
 private const val SEEK_POSITION_TOLERANCE_MS = 1_500L
+private const val EXIT_CONFIRMATION_WINDOW_MS = 2_000L
 
 @OptIn(UnstableApi::class)
 @Composable
@@ -72,6 +73,8 @@ fun TvPlayerScreen(
     var showInfoPanel by remember { mutableStateOf(false) }
     var showSettingsDialog by remember { mutableStateOf(false) }
     var autoHideJob by remember { mutableStateOf<Job?>(null) }
+    var exitPromptJob by remember { mutableStateOf<Job?>(null) }
+    var showExitPrompt by remember { mutableStateOf(false) }
     val focusRequester = remember { FocusRequester() }
 
     var currentPositionMs by remember { mutableLongStateOf(exoPlayer.currentPosition) }
@@ -159,8 +162,17 @@ fun TvPlayerScreen(
             scheduleAutoHide()
         } else if (showControls) {
             showControls = false
-        } else {
+        } else if (showExitPrompt) {
+            exitPromptJob?.cancel()
+            showExitPrompt = false
             onClosePlayer()
+        } else {
+            showExitPrompt = true
+            exitPromptJob?.cancel()
+            exitPromptJob = coroutineScope.launch {
+                delay(EXIT_CONFIRMATION_WINDOW_MS)
+                showExitPrompt = false
+            }
         }
     }
 
@@ -198,18 +210,24 @@ fun TvPlayerScreen(
                                 val effectiveStep = seekStepDurationMs * repeatMultiplier
                                 when (event.key) {
                                     Key.DirectionCenter, Key.Enter, Key.NumPadEnter, Key.Spacebar -> {
+                                        exitPromptJob?.cancel()
+                                        showExitPrompt = false
                                         onPlayPause()
                                         showControls = true
                                         scheduleAutoHide()
                                         true
                                     }
                                     Key.DirectionLeft, Key.MediaRewind -> {
+                                        exitPromptJob?.cancel()
+                                        showExitPrompt = false
                                         seekBy(-effectiveStep)
                                         showControls = true
                                         scheduleAutoHide()
                                         true
                                     }
                                     Key.DirectionRight, Key.MediaFastForward -> {
+                                        exitPromptJob?.cancel()
+                                        showExitPrompt = false
                                         seekBy(effectiveStep)
                                         showControls = true
                                         scheduleAutoHide()
@@ -235,6 +253,22 @@ fun TvPlayerScreen(
                 } else false
             }
     ) {
+        if (showExitPrompt) {
+            androidx.compose.material3.Surface(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 48.dp),
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
+                color = Color.Black.copy(alpha = 0.42f)
+            ) {
+                androidx.compose.material3.Text(
+                    text = "Нажмите ещё раз, чтобы выйти",
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp),
+                    color = Color.White.copy(alpha = 0.82f)
+                )
+            }
+        }
+
         // Видеоповерхность ExoPlayer
         AndroidView(
             factory = { ctx ->
