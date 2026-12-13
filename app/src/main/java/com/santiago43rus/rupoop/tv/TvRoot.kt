@@ -3,6 +3,7 @@ package com.santiago43rus.rupoop.tv
 import androidx.activity.compose.BackHandler
 import androidx.annotation.OptIn
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -17,9 +18,17 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusGroup
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -41,6 +50,7 @@ import com.santiago43rus.rupoop.tv.subscriptions.TvSubscriptionsScreen
 import com.santiago43rus.rupoop.tv.theme.RupoopTvTheme
 import com.santiago43rus.rupoop.util.PlayerState
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 enum class TvNavSection(val title: String, val icon: ImageVector) {
     HOME("Главная", Icons.Default.Home),
@@ -65,6 +75,7 @@ fun TvRoot(
     var isLoginScreenOpen by remember { mutableStateOf(false) }
     var activeMenuVideo by remember { mutableStateOf<SearchResult?>(null) }
     var currentPlaybackQuality by remember { mutableStateOf("Авто") }
+    var focusedNavSection by remember { mutableStateOf(TvNavSection.HOME) }
     var suppressBackAfterPlayerExit by remember { mutableStateOf(false) }
 
     LaunchedEffect(suppressBackAfterPlayerExit) {
@@ -76,6 +87,10 @@ fun TvRoot(
 
     val snackbarHostState = remember { SnackbarHostState() }
     val homeNavFocusRequester = remember { FocusRequester() }
+    val searchNavFocusRequester = remember { FocusRequester() }
+    val settingsNavFocusRequester = remember { FocusRequester() }
+    val navFocusManager = LocalFocusManager.current
+    val navCoroutineScope = rememberCoroutineScope()
 
     // Restore a predictable D-pad focus target after leaving the player or modal screens.
     LaunchedEffect(vm.playerState, viewingAuthor, isLoginScreenOpen) {
@@ -251,23 +266,60 @@ fun TvRoot(
                             .width(116.dp)
                             .fillMaxHeight()
                             .background(colorScheme.surface)
-                            .padding(vertical = 24.dp, horizontal = 8.dp),
+                            .padding(vertical = 24.dp)
+                            .focusGroup()
+                            .onPreviewKeyEvent { event ->
+                                if (event.type == KeyEventType.KeyDown) {
+                                    when {
+                                        event.key == Key.DirectionUp && focusedNavSection == TvNavSection.SEARCH -> {
+                                            settingsNavFocusRequester.requestFocus()
+                                            true
+                                        }
+                                        event.key == Key.DirectionDown && focusedNavSection == TvNavSection.SETTINGS -> {
+                                            searchNavFocusRequester.requestFocus()
+                                            true
+                                        }
+                                        else -> false
+                                    }
+                                } else false
+                            },
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        TvNavSection.entries.forEach { section ->
+                        listOf(TvNavSection.SEARCH, TvNavSection.HOME, TvNavSection.SUBSCRIPTIONS, TvNavSection.LIBRARY, TvNavSection.SETTINGS).forEach { section ->
                             val isSelected = selectedSection == section
                             Surface(
-                                onClick = { selectedSection = section },
-                                shape = ClickableSurfaceDefaults.shape(shape = RoundedCornerShape(12.dp)),
+                                onClick = {
+                                    selectedSection = section
+                                    navCoroutineScope.launch {
+                                        delay(200)
+                                        navFocusManager.moveFocus(FocusDirection.Right)
+                                    }
+                                },
+                                shape = ClickableSurfaceDefaults.shape(
+                                    shape = if (isSelected) {
+                                        RoundedCornerShape(topStart = 14.dp, bottomStart = 14.dp)
+                                    } else {
+                                        RoundedCornerShape(12.dp)
+                                    }
+                                ),
                                 colors = ClickableSurfaceDefaults.colors(
-                                    containerColor = if (isSelected) colorScheme.onSurface else colorScheme.surface,
-                                    contentColor = if (isSelected) colorScheme.surface else colorScheme.onSurfaceVariant,
-                                    focusedContainerColor = if (isSelected) androidx.compose.ui.graphics.Color(0xFF333333) else com.santiago43rus.rupoop.theme.RupoopRed,
-                                    focusedContentColor = androidx.compose.ui.graphics.Color.White
+                                    containerColor = if (isSelected) colorScheme.background else colorScheme.surface,
+                                    contentColor = if (isSelected) colorScheme.onBackground else colorScheme.onSurfaceVariant,
+                                    focusedContainerColor = if (isSelected) colorScheme.background else colorScheme.surfaceVariant,
+                                    focusedContentColor = colorScheme.onSurface
                                 ),
                                 modifier = Modifier
-                                    .then(if (section == TvNavSection.HOME) Modifier.focusRequester(homeNavFocusRequester) else Modifier)
+                                    .padding(start = 8.dp)
+                                    .then(
+                                        when (section) {
+                                            TvNavSection.HOME -> Modifier.focusRequester(homeNavFocusRequester)
+                                            TvNavSection.SEARCH -> Modifier.focusRequester(searchNavFocusRequester)
+                                            TvNavSection.SETTINGS -> Modifier.focusRequester(settingsNavFocusRequester)
+                                            else -> Modifier
+                                        }
+                                    )
+                                    .onFocusChanged { if (it.isFocused) focusedNavSection = section }
                                     .fillMaxWidth()
                                     .height(68.dp)
                             ) {
@@ -299,7 +351,11 @@ fun TvRoot(
                             .weight(1f)
                             .fillMaxHeight()
                     ) {
-                        Crossfade(targetState = selectedSection, label = "TvNavTransition") { section ->
+                        Crossfade(
+                            targetState = selectedSection,
+                            animationSpec = tween(durationMillis = 180),
+                            label = "TvNavTransition"
+                        ) { section ->
                             when (section) {
                                 TvNavSection.HOME -> {
                                     TvHomeScreen(
