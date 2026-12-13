@@ -33,6 +33,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import androidx.media3.common.util.UnstableApi
 import androidx.tv.material3.*
 import com.santiago43rus.rupoop.*
@@ -77,6 +78,7 @@ fun TvRoot(
     var activeMenuVideo by remember { mutableStateOf<SearchResult?>(null) }
     var currentPlaybackQuality by remember { mutableStateOf("Авто") }
     var focusedNavSection by remember { mutableStateOf(TvNavSection.HOME) }
+    var navMenuHasFocus by remember { mutableStateOf(false) }
     var suppressBackAfterPlayerExit by remember { mutableStateOf(false) }
 
     LaunchedEffect(suppressBackAfterPlayerExit) {
@@ -87,9 +89,7 @@ fun TvRoot(
     }
 
     val snackbarHostState = remember { SnackbarHostState() }
-    val homeNavFocusRequester = remember { FocusRequester() }
-    val searchNavFocusRequester = remember { FocusRequester() }
-    val settingsNavFocusRequester = remember { FocusRequester() }
+    val navFocusRequesters = remember { TvNavSection.entries.associateWith { FocusRequester() } }
     val navFocusManager = LocalFocusManager.current
     val navCoroutineScope = rememberCoroutineScope()
 
@@ -97,7 +97,7 @@ fun TvRoot(
     LaunchedEffect(vm.playerState, viewingAuthor, isLoginScreenOpen) {
         if (vm.playerState != PlayerState.FULL && viewingAuthor == null && !isLoginScreenOpen) {
             delay(100)
-            homeNavFocusRequester.requestFocus()
+            navFocusRequesters.getValue(selectedSection).requestFocus()
         }
     }
 
@@ -124,10 +124,15 @@ fun TvRoot(
         } else if (isLoginScreenOpen) {
             isLoginScreenOpen = false
         } else if (selectedSection != TvNavSection.HOME) {
-            if (selectedSection == TvNavSection.SEARCH) {
-                vm.updateSearchQuery("")
+            if (!navMenuHasFocus) {
+                navFocusRequesters.getValue(selectedSection).requestFocus()
+            } else {
+                if (selectedSection == TvNavSection.SEARCH) {
+                    vm.updateSearchQuery("")
+                }
+                selectedSection = TvNavSection.HOME
+                navFocusRequesters.getValue(TvNavSection.HOME).requestFocus()
             }
-            selectedSection = TvNavSection.HOME
         }
     }
 
@@ -269,15 +274,16 @@ fun TvRoot(
                             .background(colorScheme.surface)
                             .padding(vertical = 24.dp)
                             .focusGroup()
+                            .zIndex(1f)
                             .onPreviewKeyEvent { event ->
                                 if (event.type == KeyEventType.KeyDown) {
                                     when {
                                         event.key == Key.DirectionUp && focusedNavSection == TvNavSection.SEARCH -> {
-                                            settingsNavFocusRequester.requestFocus()
+                                            navFocusRequesters.getValue(TvNavSection.SETTINGS).requestFocus()
                                             true
                                         }
                                         event.key == Key.DirectionDown && focusedNavSection == TvNavSection.SETTINGS -> {
-                                            searchNavFocusRequester.requestFocus()
+                                            navFocusRequesters.getValue(TvNavSection.SEARCH).requestFocus()
                                             true
                                         }
                                         else -> false
@@ -319,14 +325,15 @@ fun TvRoot(
                                     .padding(start = 8.dp)
                                     .then(
                                         when (section) {
-                                            TvNavSection.HOME -> Modifier.focusRequester(homeNavFocusRequester)
-                                            TvNavSection.SEARCH -> Modifier.focusRequester(searchNavFocusRequester)
-                                            TvNavSection.SETTINGS -> Modifier.focusRequester(settingsNavFocusRequester)
                                             else -> Modifier
                                         }
                                     )
-                                    .onFocusChanged { if (it.isFocused) focusedNavSection = section }
-                                    .fillMaxWidth()
+                                    .focusRequester(navFocusRequesters.getValue(section))
+                                    .onFocusChanged {
+                                        navMenuHasFocus = it.isFocused
+                                        if (it.isFocused) focusedNavSection = section
+                                    }
+                                    .then(if (isSelected) Modifier.requiredWidth(124.dp) else Modifier.fillMaxWidth())
                                     .height(68.dp)
                             ) {
                                 Column(
